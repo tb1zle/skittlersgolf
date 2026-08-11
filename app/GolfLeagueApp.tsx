@@ -31,10 +31,16 @@ export default function GolfLeagueApp() {
   const [entries, setEntries] = useState<Entry[]>(seed);
   const [saved, setSaved] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
+  const [competition, setCompetition] = useState("Individual Stableford");
+  const [competitionDate, setCompetitionDate] = useState("2026-07-27");
+  const [currentWeek, setCurrentWeek] = useState(15);
 
   useEffect(() => {
     fetch("/api/league-state").then((response) => response.ok ? response.json() : null).then((result) => {
       if (Array.isArray(result?.state?.entries)) setEntries(result.state.entries);
+      if (typeof result?.state?.competition === "string") setCompetition(result.state.competition);
+      if (typeof result?.state?.date === "string") setCompetitionDate(result.state.date);
+      if (typeof result?.state?.currentWeek === "number") setCurrentWeek(result.state.currentWeek);
     }).catch(() => undefined);
   }, []);
   const current = entries.filter((entry) => entry.division === division);
@@ -45,6 +51,19 @@ export default function GolfLeagueApp() {
     weeklyPoints: ((index + 1) * (entry.joker ? 2 : 1)) + entry.adjustment,
     prize: prizeByPlace[index],
   }));
+  const standings = useMemo(() => ([1, 2] as const).map((div) => ({
+    division: div,
+    teams: entries
+      .filter((entry) => entry.division === div)
+      .slice()
+      .sort((a, b) => b.leaguePoints - a.leaguePoints),
+  })), [entries]);
+  const formattedCompetitionDate = useMemo(() => {
+    const parsed = new Date(`${competitionDate}T12:00:00`);
+    return Number.isNaN(parsed.getTime())
+      ? competitionDate
+      : new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(parsed);
+  }, [competitionDate]);
 
   function updateScore(id: number, scoreIndex: number, raw: string) {
     setSaved(false);
@@ -76,7 +95,7 @@ export default function GolfLeagueApp() {
       </header>
 
       {view === "week" && <section className="workspace">
-        <div className="pageHeading"><div><span className="eyebrow">Week 15 of 20</span><h1>Individual Stableford</h1><p>Monday 27 July 2026 · Enter each team’s scores, then review the automatic placing.</p>{saveMessage && <small className={saved ? "saveOk" : "saveError"}>{saveMessage}</small>}</div><button className="primary" onClick={saveWeek}>{saved ? "Week saved ✓" : "Save week"}</button></div>
+        <div className="pageHeading"><div><span className="eyebrow">Week {currentWeek} of 20</span><h1>{competition}</h1><p>{formattedCompetitionDate} · Enter each team’s scores, then review the automatic placing.</p>{saveMessage && <small className={saved ? "saveOk" : "saveError"}>{saveMessage}</small>}</div><button className="primary" onClick={saveWeek}>{saved ? "Week saved ✓" : "Save week"}</button></div>
         <div className="stepper"><span className="done">1 <b>Set up</b></span><i></i><span className="current">2 <b>Enter scores</b></span><i></i><span>3 <b>Review & publish</b></span></div>
         <div className="contentGrid">
           <section className="card entryCard">
@@ -89,7 +108,7 @@ export default function GolfLeagueApp() {
         </div>
       </section>}
 
-      {view === "table" && <section className="workspace"><div className="pageHeading"><div><span className="eyebrow">After 14 competitions</span><h1>League table</h1><p>Season totals and positions calculated from every published week.</p></div><button className="primary">Print table</button></div><div className="tableGrid">{([1,2] as const).map(div => <section className="card leagueCard" key={div}><div className="cardHead"><div><h2>Division {div}</h2><p>Top six teams</p></div></div>{teams.filter(t=>t.division===div).map((team, i) => <div className="standing" key={team.id}><span className={`place p${i+1}`}>{i+1}</span><strong>{team.name}</strong><span>{team.played} played</span><b>{team.leaguePoints} pts</b></div>)}</section>)}</div></section>}
+      {view === "table" && <section className="workspace"><div className="pageHeading"><div><span className="eyebrow">After {currentWeek} competitions</span><h1>League table</h1><p>Season totals and positions calculated from every published week.</p></div><button className="primary">Print table</button></div><div className="tableGrid">{standings.map(({ division: div, teams: divisionTeams }) => <section className="card leagueCard" key={div}><div className="cardHead"><div><h2>Division {div}</h2><p>Top six teams</p></div></div>{divisionTeams.map((team, i) => <div className="standing" key={team.id}><span className={`place p${i+1}`}>{i+1}</span><strong>{team.name}</strong><span>{team.played} played</span><b>{team.leaguePoints} pts</b></div>)}</section>)}</div></section>}
 
       {view === "money" && <section className="workspace"><div className="pageHeading"><div><span className="eyebrow">Season ledger</span><h1>Prize money</h1><p>Weekly allocations and each team’s running credit.</p></div><button className="primary">Export report</button></div><section className="card moneyCard"><div className="moneyHero"><div><small>Allocated so far</small><strong>£1,400</strong></div><div><small>Competitions paid</small><strong>14</strong></div><div><small>Weekly fund</small><strong>£100</strong></div></div>{teams.slice().sort((a,b)=>b.leaguePoints-a.leaguePoints).map((team, i)=><div className="moneyRow" key={team.id}><span>{team.name}</span><div><i style={{width:`${35 + (i%5)*12}%`}}></i></div><b>£{[177.5,140,140,132.5,127.5,125,112.5,110,105,100,80,70][i].toFixed(2)}</b></div>)}</section></section>}
     </main>

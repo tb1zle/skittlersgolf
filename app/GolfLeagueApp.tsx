@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Team = { id: number; name: string; division: 1 | 2; leaguePoints: number; played: number };
 type Entry = Team & { scores: (number | null)[]; joker: boolean; adjustment: number };
@@ -30,6 +30,13 @@ export default function GolfLeagueApp() {
   const [division, setDivision] = useState<1 | 2>(1);
   const [entries, setEntries] = useState<Entry[]>(seed);
   const [saved, setSaved] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+
+  useEffect(() => {
+    fetch("/api/league-state").then((response) => response.ok ? response.json() : null).then((result) => {
+      if (Array.isArray(result?.state?.entries)) setEntries(result.state.entries);
+    }).catch(() => undefined);
+  }, []);
   const current = entries.filter((entry) => entry.division === division);
   const ranked = useMemo(() => [...current].sort((a, b) => total(b) - total(a)), [current]);
   const calculated = ranked.map((entry, index) => ({
@@ -48,9 +55,12 @@ export default function GolfLeagueApp() {
   }
 
   async function saveWeek() {
+    const organiserKey = window.prompt("Enter the organiser access key to save this week:");
+    if (!organiserKey) return;
     const payload = { competition: "Individual Stableford", date: "2026-07-27", entries };
-    const response = await fetch("/api/league-state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const response = await fetch("/api/league-state", { method: "POST", headers: { "content-type": "application/json", "x-organiser-key": organiserKey }, body: JSON.stringify(payload) });
     setSaved(response.ok);
+    setSaveMessage(response.ok ? "Saved securely" : "Save failed — check the organiser key");
   }
 
   return (
@@ -66,7 +76,7 @@ export default function GolfLeagueApp() {
       </header>
 
       {view === "week" && <section className="workspace">
-        <div className="pageHeading"><div><span className="eyebrow">Week 15 of 20</span><h1>Individual Stableford</h1><p>Monday 27 July 2026 · Enter each team’s scores, then review the automatic placing.</p></div><button className="primary" onClick={saveWeek}>{saved ? "Week saved ✓" : "Save week"}</button></div>
+        <div className="pageHeading"><div><span className="eyebrow">Week 15 of 20</span><h1>Individual Stableford</h1><p>Monday 27 July 2026 · Enter each team’s scores, then review the automatic placing.</p>{saveMessage && <small className={saved ? "saveOk" : "saveError"}>{saveMessage}</small>}</div><button className="primary" onClick={saveWeek}>{saved ? "Week saved ✓" : "Save week"}</button></div>
         <div className="stepper"><span className="done">1 <b>Set up</b></span><i></i><span className="current">2 <b>Enter scores</b></span><i></i><span>3 <b>Review & publish</b></span></div>
         <div className="contentGrid">
           <section className="card entryCard">

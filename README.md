@@ -1,100 +1,41 @@
-# vinext-starter
+# Skittlers League Organiser
 
-A clean full-stack starter running on
-[vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
-Drizzle support.
+A practical web app for running the Isle of Wedmore Golf Club Skittlers League. It replaces the weekly workbook workflow with score entry, automatic totals and placing, league tables, Joker handling, and prize-money reporting.
 
-## Prerequisites
+## Stack
 
-- Node.js `>=22.13.0`
+- Next.js App Router, React and TypeScript
+- Vercel hosting
+- Supabase Postgres for persistent league state
+- Server-side database access; the Supabase secret is never sent to browsers
 
-## Quick Start
+## Supabase setup
+
+1. Create or choose a Supabase project.
+2. In Supabase SQL Editor, run `supabase/migrations/202608110001_create_league_state.sql`.
+3. Copy `.env.example` to `.env.local` and add:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `SUPABASE_SECRET_KEY`
+   - `ORGANISER_ACCESS_KEY` — choose a long random phrase for score-saving access.
+
+The table has Row Level Security enabled and grants no direct browser access. The Next.js API route reads and writes using the server-only Supabase secret. Saves additionally require the organiser access key.
+
+## Local development
 
 ```bash
-npm install
-npm run dev
-npm run build
+pnpm install
+pnpm dev
 ```
 
-This starter does not use `wrangler.jsonc`.
+## Deploy to Vercel
 
-## Included Shape
+1. Import `tb1zle/skittlersgolf` as a new Vercel project.
+2. Choose the Next.js framework preset and leave the root directory as the repository root.
+3. Add the three environment variables listed above for Production and Preview.
+4. Deploy. Every later push to `main` will trigger a production deployment.
 
-- edit site code under `app/`
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/schema.ts` starts intentionally empty
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
+You can instead install Supabase from the Vercel Marketplace and connect an existing Supabase account. Vercel will synchronize the Supabase environment variables; add `ORGANISER_ACCESS_KEY` separately.
 
-## Workspace Auth Headers
+## Production hardening
 
-Signed-in visitors receive both `oai-authenticated-user-id` and `oai-authenticated-user-email`. Private Sites require every visitor to sign in; public Sites may also have anonymous visitors, for whom neither header is present.
-
-The user ID is stable for the same user on the same Site and different across Sites. Email and name are intended for display or contact purposes.
-
-SIWC-authenticated workspace sites may also receive
-`oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty
-`name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by
-`oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const userId = requestHeaders.get("oai-authenticated-user-id");
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
-```
-
-## Optional Dispatch-Owned ChatGPT Sign-In
-
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs
-optional or required ChatGPT sign-in:
-
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send
-  anonymous visitors through Sign in with ChatGPT.
-- Use `chatGPTSignInPath(returnTo)` and `chatGPTSignOutPath(returnTo)` for
-  browser links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in
-  or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because
-  they depend on per-request identity headers.
-
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the
-OAuth cookies, and identity header injection. Do not implement app routes for
-those reserved paths. Routes that do not import and call the helper remain
-anonymous-compatible.
-
-SIWC establishes identity only; it does not prove workspace membership. Use the
-Sites hosting platform's access policy controls for workspace-wide restrictions,
-or enforce explicit server-side membership or allowlist checks.
-
-Use SIWC for account pages, user-specific dashboards, saved records, and write
-actions tied to the current ChatGPT user. Leave public content anonymous.
-
-## Useful Commands
-
-- `npm run dev`: start local development
-- `npm run build`: verify the vinext build output
-- `npm test`: build the starter and verify its rendered loading skeleton
-- `npm run db:generate`: generate Drizzle migrations after schema changes
-
-## Learn More
-
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+The shared organiser key is appropriate for the first club pilot. The next security upgrade should replace it with Supabase Auth accounts and an `organiser` role, then split the compact state record into normalized seasons, divisions, competitions, teams, entries, scores and prize allocations.

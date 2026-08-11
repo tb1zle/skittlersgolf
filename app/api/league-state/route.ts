@@ -1,20 +1,35 @@
-import { env } from "cloudflare:workers";
+import { createClient } from "@supabase/supabase-js";
 
-const createSql = `CREATE TABLE IF NOT EXISTS league_state (
-  id INTEGER PRIMARY KEY,
-  payload TEXT NOT NULL,
-  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-)`;
+export const runtime = "nodejs";
+
+function database() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secret = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secret) throw new Error("Supabase environment variables are not configured");
+  return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+}
 
 export async function GET() {
-  await env.DB.prepare(createSql).run();
-  const row = await env.DB.prepare("SELECT payload, updated_at FROM league_state WHERE id = 1").first<{payload:string;updated_at:string}>();
-  return Response.json(row ? { state: JSON.parse(row.payload), updatedAt: row.updated_at } : { state: null });
+  try {
+    const { data, error } = await database().from("league_state").select("payload, updated_at").eq("id", 1).maybeSingle();
+    if (error) throw error;
+    return Response.json(data ? { state: data.payload, updatedAt: data.updated_at } : { state: null });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Unable to read league state" }, { status: 500 });
+  }
 }
 
 export async function POST(request: Request) {
-  const payload = await request.json();
-  await env.DB.prepare(createSql).run();
-  await env.DB.prepare("INSERT INTO league_state (id, payload, updated_at) VALUES (1, ?, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload, updated_at = CURRENT_TIMESTAMP").bind(JSON.stringify(payload)).run();
-  return Response.json({ saved: true });
+  const suppliedKey = request.headers.get("x-organiser-key");
+  const expectedKey = process.env.ORGANISER_ACCESS_KEY;
+  if (!expectedKey || suppliedKey !== expectedKey) return Response.json({ error: "Incorrect organiser access key" }, { status: 401 });
+
+  try {
+    const payload = await request.json();
+    const { error } = await database().from("league_state").upsert({ id: 1, payload, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    return Response.json({ saved: true });
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Unable to save league state" }, { status: 500 });
+  }
 }

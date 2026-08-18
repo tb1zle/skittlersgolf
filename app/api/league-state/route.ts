@@ -3,16 +3,23 @@ import { readFile } from "node:fs/promises";
 
 export const runtime = "nodejs";
 
-function database() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const projectUrl = "https://klakafbtcxhdatbrwdxc.supabase.co";
+const publishableKey = "sb_publishable_vavSM0l9sseUi57cy-mAzA_xyWwZjth";
+
+function database(key: string) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? projectUrl;
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+function writeDatabase() {
   const secret = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secret) throw new Error("Supabase environment variables are not configured");
-  return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (!secret) throw new Error("Supabase secret key is not configured");
+  return database(secret);
 }
 
 export async function GET() {
   try {
-    const { data, error } = await database().from("league_state").select("payload, updated_at").eq("id", 1).maybeSingle();
+    const { data, error } = await database(publishableKey).from("league_state").select("payload, updated_at").eq("id", 1).maybeSingle();
     if (error) throw error;
     return Response.json(data ? { state: data.payload, updatedAt: data.updated_at } : { state: null });
   } catch (error) {
@@ -24,7 +31,8 @@ export async function GET() {
         // Report the original database error when no local snapshot is available.
       }
     }
-    return Response.json({ error: error instanceof Error ? error.message : "Unable to read league state" }, { status: 500 });
+    console.error("[league-state] read failed", error);
+    return Response.json({ error: "Unable to read league state" }, { status: 500 });
   }
 }
 
@@ -35,7 +43,7 @@ export async function POST(request: Request) {
 
   try {
     const payload = await request.json();
-    const { error } = await database().from("league_state").upsert({ id: 1, payload, updated_at: new Date().toISOString() });
+    const { error } = await writeDatabase().from("league_state").upsert({ id: 1, payload, updated_at: new Date().toISOString() });
     if (error) throw error;
     return Response.json({ saved: true });
   } catch (error) {

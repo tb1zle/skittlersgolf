@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import MobileAppControls from "./MobileAppControls";
 
 type Team = { id: number; name: string; division: 1 | 2; leaguePoints: number; played: number };
 type Entry = Team & { scores: (number | null)[]; joker: boolean; adjustment: number; awardedPoints?: number };
@@ -292,7 +293,7 @@ export default function GolfLeagueApp() {
   return (
     <main>
       <header className="topbar">
-        <div className="brand"><span className="brandMark">IW</span><div><strong>Isle of Wedmore</strong><small>Skittlers League · 2026</small></div></div>
+        <div className="brand"><img className="brandMark" src="/app-icon-sg-v3.png" alt="Wedmore SG logo" /><div><strong>Wedmore Skittlers Golf</strong><small>League · 2026</small></div></div>
         <nav aria-label="Main navigation">
           <button className={view === "week" ? "active" : ""} onClick={() => changeView("week")}>Results</button>
           <button className={view === "table" ? "active" : ""} onClick={() => changeView("table")}>League table</button>
@@ -300,6 +301,7 @@ export default function GolfLeagueApp() {
           <button className={view === "upcoming" ? "active" : ""} onClick={() => changeView("upcoming")}>Upcoming events</button>
           <button className={view === "calculator" ? "active" : ""} onClick={() => changeView("calculator")}>Handicap calculator</button>
         </nav>
+        <MobileAppControls />
         <button
           className="mobileMenuButton"
           type="button"

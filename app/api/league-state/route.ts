@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
+import { after } from "next/server";
+import { sendResultsNotification } from "@/lib/webPush";
 
 export const runtime = "nodejs";
 
@@ -42,8 +44,11 @@ export async function POST(request: Request) {
 
   try {
     const payload = await request.json();
-    const { error } = await writeDatabase().from("league_state").upsert({ id: 1, payload, updated_at: new Date().toISOString() });
+    const database = writeDatabase();
+    const { data: previous } = await database.from("league_state").select("payload").eq("id", 1).maybeSingle();
+    const { error } = await database.from("league_state").upsert({ id: 1, payload, updated_at: new Date().toISOString() });
     if (error) throw error;
+    if (typeof payload?.currentWeek === "number" && payload.currentWeek > (previous?.payload?.currentWeek ?? 0)) after(() => sendResultsNotification());
     return Response.json({ saved: true });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Unable to save league state" }, { status: 500 });

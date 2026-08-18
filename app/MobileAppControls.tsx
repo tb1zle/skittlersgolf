@@ -1,0 +1,12 @@
+"use client";
+import { useEffect, useState } from "react";
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+function decodeKey(value: string) { const padded = value + "=".repeat((4 - value.length % 4) % 4); return Uint8Array.from(atob(padded.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)); }
+export default function MobileAppControls() {
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
+  const [notifications, setNotifications] = useState<"unsupported" | "off" | "on">("unsupported");
+  useEffect(() => { const capture = (event: Event) => { event.preventDefault(); setInstallPrompt(event as InstallPrompt); }; window.addEventListener("beforeinstallprompt", capture); if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) navigator.serviceWorker.register("/sw.js").then(r => r.pushManager.getSubscription()).then(s => setNotifications(s ? "on" : "off")).catch(() => setNotifications("off")); return () => window.removeEventListener("beforeinstallprompt", capture); }, []);
+  async function install() { if (!installPrompt) return; await installPrompt.prompt(); await installPrompt.userChoice; setInstallPrompt(null); }
+  async function toggle() { const registration = await navigator.serviceWorker.ready; const existing = await registration.pushManager.getSubscription(); if (existing) { await fetch("/api/push/subscribe", {method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({endpoint:existing.endpoint})}); await existing.unsubscribe(); setNotifications("off"); return; } if (await Notification.requestPermission() !== "granted") return; const {publicKey} = await fetch("/api/push/public-key").then(r => r.json()); const subscription = await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeKey(publicKey)}); const response = await fetch("/api/push/subscribe", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(subscription)}); if (!response.ok) throw new Error("Unable to save notification subscription"); setNotifications("on"); }
+  return <div className="appControls">{installPrompt ? <button onClick={install}>Install app</button> : null}{notifications !== "unsupported" ? <button aria-pressed={notifications === "on"} onClick={() => void toggle()}>{notifications === "on" ? "Notifications on" : "Get notifications"}</button> : null}</div>;
+}

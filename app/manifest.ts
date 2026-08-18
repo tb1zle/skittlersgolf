@@ -1,0 +1,2 @@
+import type { MetadataRoute } from "next";
+export default function manifest(): MetadataRoute.Manifest { return { name: "Wedmore Skittlers Golf", short_name: "Wedmore SG", description: "League results, tables, prize money and handicap calculations.", start_url: "/", display: "standalone", background_color: "#f4f3ed", theme_color: "#123c2c", icons: [{ src: "/app-icon-sg-v3.png", sizes: "any", type: "image/png", purpose: "any" }, { src: "/app-icon-sg-v3.png", sizes: "any", type: "image/png", purpose: "maskable" }] }; }

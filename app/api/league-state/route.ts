@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { readFile } from "node:fs/promises";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,14 @@ export async function GET() {
     if (error) throw error;
     return Response.json(data ? { state: data.payload, updatedAt: data.updated_at } : { state: null });
   } catch (error) {
+    if (process.env.NODE_ENV === "development") {
+      try {
+        const snapshot = JSON.parse(await readFile(".local/league-state.json", "utf8"));
+        return Response.json({ state: snapshot, updatedAt: null, source: "local-snapshot" });
+      } catch {
+        // Report the original database error when no local snapshot is available.
+      }
+    }
     return Response.json({ error: error instanceof Error ? error.message : "Unable to read league state" }, { status: 500 });
   }
 }

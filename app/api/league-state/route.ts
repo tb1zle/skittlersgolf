@@ -7,8 +7,7 @@ const projectUrl = "https://klakafbtcxhdatbrwdxc.supabase.co";
 const publishableKey = "sb_publishable_vavSM0l9sseUi57cy-mAzA_xyWwZjth";
 
 function database(key: string) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? projectUrl;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(projectUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 function writeDatabase() {

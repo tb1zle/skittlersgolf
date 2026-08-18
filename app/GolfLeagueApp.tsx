@@ -31,15 +31,15 @@ const teeData: Record<TeeName, { par: number; rating: number; slope: number }> =
   Red: { par: 72, rating: 72.2, slope: 128 },
 };
 const calculatorFormats: Record<CalculatorFormat, { label: string; players: number; allowance: string; note: string }> = {
-  individual: { label: "Individual Stableford", players: 1, allowance: "95%", note: "95% of the player’s unrounded Course Handicap." },
-  twoScramble: { label: "2 Ball Texas Scramble", players: 2, allowance: "35% + 15%", note: "35% of the lower Course Handicap plus 15% of the higher." },
+  individual: { label: "Individual Stableford", players: 1, allowance: "95%", note: "The Course Handicap is rounded to a whole number before the 95% allowance is applied." },
+  twoScramble: { label: "2 Ball Texas Scramble", players: 2, allowance: "35% + 15%", note: "Course Handicaps are rounded to whole numbers, then 35% of the lower plus 15% of the higher is applied." },
   fourScramble: { label: "Texas Scramble (4 players)", players: 4, allowance: "25% / 20% / 15% / 10%", note: "Rounded Course Handicaps are ordered lowest to highest. The final team handicap is rounded to the nearest 0.1." },
-  fourball: { label: "4 Ball Better Ball", players: 4, allowance: "85% each", note: "Each player receives 85% of their unrounded Course Handicap." },
-  progressiveBowmaker: { label: "Progressive Bowmaker", players: 4, allowance: "85% each", note: "Each player receives 85% of their unrounded Course Handicap. The required number of counting Stableford scores increases as set by the competition rules." },
-  greensomes: { label: "Greensomes", players: 2, allowance: "60% + 40%", note: "60% of the lower Course Handicap plus 40% of the higher." },
-  americanGreensomes: { label: "American Greensomes", players: 2, allowance: "60% + 40%", note: "Uses the Greensomes allowance: 60% of the lower Course Handicap plus 40% of the higher." },
-  shambles: { label: "Shambles", players: 4, allowance: "85% each", note: "Suggested league allowance: each player receives 85% after the selected drive." },
-  foursomes: { label: "Foursomes", players: 2, allowance: "50% combined", note: "50% of the partners’ combined unrounded Course Handicaps." },
+  fourball: { label: "4 Ball Better Ball", players: 4, allowance: "85% each", note: "Each Course Handicap is rounded to a whole number before the 85% allowance is applied." },
+  progressiveBowmaker: { label: "Progressive Bowmaker", players: 4, allowance: "85% each", note: "Each Course Handicap is rounded to a whole number before the 85% allowance is applied. The required number of counting Stableford scores increases as set by the competition rules." },
+  greensomes: { label: "Greensomes", players: 2, allowance: "60% + 40%", note: "Course Handicaps are rounded to whole numbers, then 60% of the lower plus 40% of the higher is applied." },
+  americanGreensomes: { label: "American Greensomes", players: 2, allowance: "60% + 40%", note: "Uses the Greensomes allowance after rounding each Course Handicap to the nearest whole number." },
+  shambles: { label: "Shambles", players: 4, allowance: "85% each", note: "Each Course Handicap is rounded to a whole number before the suggested 85% league allowance is applied after the selected drive." },
+  foursomes: { label: "Foursomes", players: 2, allowance: "50% combined", note: "Each Course Handicap is rounded to a whole number before taking 50% of the partners’ combined handicaps." },
 };
 
 function calculatorFormatForCompetition(name: string): CalculatorFormat {
@@ -255,7 +255,7 @@ export default function GolfLeagueApp() {
     const valid = player.handicapIndex.trim() !== "" && Number.isFinite(handicapIndex);
     const courseHandicap = valid ? handicapIndex * (tee.slope / 113) + tee.rating - tee.par : null;
     const individualAllowance = calculatorFormat === "individual" ? 0.95 : 0.85;
-    return { ...player, courseHandicap, playingHandicap: courseHandicap === null ? null : Math.round(courseHandicap * individualAllowance) };
+    return { ...player, courseHandicap, playingHandicap: courseHandicap === null ? null : Math.round(Math.round(courseHandicap) * individualAllowance) };
   });
   const completeTeam = handicapCalculations.length === activeCalculatorFormat.players && handicapCalculations.every((player) => player.courseHandicap !== null);
   const orderedHandicapPlayers = completeTeam ? handicapCalculations.slice().sort((a, b) => (a.courseHandicap as number) - (b.courseHandicap as number)) : [];
@@ -267,8 +267,8 @@ export default function GolfLeagueApp() {
   const teamContributions = orderedHandicapPlayers.map((player, index) => ({
     ...player,
     weight: teamWeights[index],
-    calculationHandicap: calculatorFormat === "fourScramble" ? Math.round(player.courseHandicap as number) : player.courseHandicap as number,
-    contribution: (calculatorFormat === "fourScramble" ? Math.round(player.courseHandicap as number) : player.courseHandicap as number) * teamWeights[index],
+    calculationHandicap: Math.round(player.courseHandicap as number),
+    contribution: Math.round(player.courseHandicap as number) * teamWeights[index],
   }));
   const teamPlayingHandicap = completeTeam && teamWeights.length
     ? calculatorFormat === "fourScramble"
@@ -432,11 +432,11 @@ export default function GolfLeagueApp() {
                     <div className="handicapResultSummary"><div><strong>{player.name || `Player ${index + 1}`}</strong><small>{player.tee} tees · Rating {tee.rating.toFixed(1)} · Slope {tee.slope} · Par {tee.par}</small></div><span><small>Course</small><b>{player.courseHandicap === null ? "—" : Math.round(player.courseHandicap)}</b></span>{teamPlayingHandicap === null && <span><small>Playing</small><b>{player.courseHandicap === null ? "—" : player.playingHandicap}</b></span>}</div>
                     {player.courseHandicap !== null && <div className="calculationSteps">
                       <span><b>Course:</b> {Number(player.handicapIndex).toFixed(1)} × ({tee.slope} ÷ 113) + ({tee.rating.toFixed(1)} − {tee.par}) = <strong>{player.courseHandicap.toFixed(2)}</strong> → {Math.round(player.courseHandicap)}</span>
-                      {teamPlayingHandicap === null && <span><b>Playing:</b> {player.courseHandicap.toFixed(2)} × {individualPercentage}% = <strong>{(player.courseHandicap * individualPercentage / 100).toFixed(2)}</strong> → {player.playingHandicap}</span>}
+                      {teamPlayingHandicap === null && <span><b>Playing:</b> {Math.round(player.courseHandicap)} × {individualPercentage}% = <strong>{(Math.round(player.courseHandicap) * individualPercentage / 100).toFixed(2)}</strong> → {player.playingHandicap}</span>}
                     </div>}
                   </div>;
                 })}
-                {teamPlayingHandicap !== null && <div className="teamCalculation"><div className="teamCalculationTitle">Team allowance calculation</div>{teamContributions.map((player, index) => <div className="teamContribution" key={`${player.name}-${index}`}><span>{player.name || `Player ${index + 1}`} <small>({index === 0 ? "lower" : index === teamContributions.length - 1 ? "higher" : `position ${index + 1}`})</small></span><b>{calculatorFormat === "fourScramble" ? player.calculationHandicap.toFixed(0) : player.calculationHandicap.toFixed(2)} × {Math.round(player.weight * 100)}% = {player.contribution.toFixed(2)}</b></div>)}<div className="teamCalculationSum"><span>{teamContributions.map((player) => player.contribution.toFixed(2)).join(" + ")} = {teamContributions.reduce((sum, player) => sum + player.contribution, 0).toFixed(2)}</span><b>{calculatorFormat === "fourScramble" ? `Rounded to nearest 0.1: ${teamPlayingHandicap.toFixed(1)}` : `Rounded to ${teamPlayingHandicap}`}</b></div></div>}
+                {teamPlayingHandicap !== null && <div className="teamCalculation"><div className="teamCalculationTitle">Team allowance calculation</div>{teamContributions.map((player, index) => <div className="teamContribution" key={`${player.name}-${index}`}><span>{player.name || `Player ${index + 1}`} <small>({index === 0 ? "lower" : index === teamContributions.length - 1 ? "higher" : `position ${index + 1}`})</small></span><b>{player.calculationHandicap.toFixed(0)} × {Math.round(player.weight * 100)}% = {player.contribution.toFixed(2)}</b></div>)}<div className="teamCalculationSum"><span>{teamContributions.map((player) => player.contribution.toFixed(2)).join(" + ")} = {teamContributions.reduce((sum, player) => sum + player.contribution, 0).toFixed(2)}</span><b>{calculatorFormat === "fourScramble" ? `Rounded to nearest 0.1: ${teamPlayingHandicap.toFixed(1)}` : `Rounded to ${teamPlayingHandicap}`}</b></div></div>}
                 {teamPlayingHandicap !== null && <div className="teamHandicap"><span>Team Playing Handicap</span><strong>{calculatorFormat === "fourScramble" ? teamPlayingHandicap.toFixed(1) : teamPlayingHandicap}</strong></div>}
               </div>
             </section>
